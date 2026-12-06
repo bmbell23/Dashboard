@@ -185,6 +185,18 @@
       "controls": "container"
     },
     {
+      "key": "wowforge",
+      "name": "WoWForge",
+      "icon": "fas fa-shield-halved",
+      "description": "WoW Forever roster, gear & professions",
+      "url": "http://100.69.184.113:8019",
+      "url_label": ":8019",
+      "category": "Projects",
+      "owner": "wren",
+      "repo": "bmbell23/WoWForge",
+      "controls": "container"
+    },
+    {
       "key": "museforge-studio",
       "name": "MuseForge Studio",
       "icon": "fas fa-palette",
