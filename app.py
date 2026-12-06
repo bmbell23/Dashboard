@@ -99,6 +99,7 @@ CONTAINERS = {
     'mealforge': {'name': 'mealforge_app', 'service': 'mealforge', 'compose_dir': '/home/brandon/projects/MealForge'},
     'webforge': {'name': 'webforge_releases', 'service': 'webforge_releases', 'compose_dir': '/home/brandon/projects/WebForge'},
     'workforge': {'name': 'workforge_web', 'service': 'web', 'compose_dir': '/home/brandon/projects/WorkForge'},
+    'wowforge': {'name': 'wowforge_app', 'service': 'wowforge', 'compose_dir': '/home/brandon/projects/WoWForge'},
 
     # Reading
     'greatreads-prod': {'name': 'greatreads_ereader', 'service': 'greatreads_ereader', 'compose_dir': '/home/brandon/projects/Ereader/greatreads', 'compose_file': 'docker-compose.ereader.yml'},
@@ -140,6 +141,7 @@ MONITORED_CONTAINERS = [
     {'name': 'wordforge',      'label': 'WordForge',      'category': 'Apps'},
     {'name': 'funforge',       'label': 'FunForge',       'category': 'Apps'},
     {'name': 'workforge_web',  'label': 'WorkForge',      'category': 'Apps'},
+    {'name': 'wowforge_app',   'label': 'WoWForge',       'category': 'Apps'},
     {'name': 'immich',         'label': 'Immich',         'category': 'Media'},
     {'name': 'immich-db',      'label': 'Immich DB',      'category': 'Media'},
     {'name': 'jellyfin',       'label': 'Jellyfin',       'category': 'Media'},
