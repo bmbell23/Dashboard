@@ -2612,14 +2612,37 @@ def download_stash_video():
 KIDS_MUSIC_MAX_SECONDS = 5 * 60
 
 
+# YouTube login for yt-dlp-web (age-restricted videos). When YouTube stops accepting it,
+# every download fails, so a stale-login error gets one retry without it (#84).
+YT_COOKIES_HOST = '/home/brandon/projects/docker/youtube-downloader/cookies.txt'
+YT_COOKIES_FILE = '/cookies/youtube.txt'            # the same file inside yt-dlp-web
+_YT_STALE_LOGIN = re.compile(r'page needs to be reloaded|sign in to confirm|cookies are no longer valid', re.I)
+
+
+def _yt_cookie_args() -> list:
+    return ['--cookies', YT_COOKIES_FILE] if os.path.exists(YT_COOKIES_HOST) else []
+
+
+def _yt_without_stale_cookies(cmd: list, err: str, label: str):
+    """cmd minus --cookies when yt-dlp's error reads like a stale login, else None (#84)."""
+    if '--cookies' not in cmd or not _YT_STALE_LOGIN.search(err or ''):
+        return None
+    why = _YT_STALE_LOGIN.search(err).group(0)
+    logger.warning(f'{label}: yt-dlp failed with cookies ("{why}"); {YT_COOKIES_HOST} looks stale, '
+                   f'retrying without it. Re-export the YouTube cookies to fix age-restricted videos.')
+    i = cmd.index('--cookies')
+    return cmd[:i] + cmd[i + 2:]
+
+
 def _ytdlp_duration(url, cookies_args):
     """Return the duration of a single yt-dlp item in seconds, or None if unknown."""
     try:
-        r = subprocess.run(
-            ['docker', 'exec', 'yt-dlp-web', 'yt-dlp', '--skip-download', '--no-playlist',
-             '--print', 'duration', *cookies_args, url],
-            capture_output=True, text=True, timeout=60
-        )
+        cmd = ['docker', 'exec', 'yt-dlp-web', 'yt-dlp', '--skip-download', '--no-playlist',
+               '--print', 'duration', *cookies_args, url]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        retry = r.returncode and _yt_without_stale_cookies(cmd, r.stderr, 'yt-dlp duration probe')
+        if retry:
+            r = subprocess.run(retry, capture_output=True, text=True, timeout=60)
         first = (r.stdout or '').strip().splitlines()[:1]
         return float(first[0]) if first and first[0] not in ('NA', '') else None
     except Exception as e:
@@ -2667,8 +2690,7 @@ def download_ytdlp():
     stash_scan_path = None
 
     # Use YouTube cookies if available (needed for age-restricted videos)
-    _yt_cookies_host = '/home/brandon/projects/docker/youtube-downloader/cookies.txt'
-    _yt_cookies_args = ['--cookies', '/cookies/youtube.txt'] if os.path.exists(_yt_cookies_host) else []
+    _yt_cookies_args = _yt_cookie_args()
 
     if fmt == 'audio':
         dest_label, mount = paths['music'], '/music'
@@ -2739,6 +2761,9 @@ def download_ytdlp():
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        retry = result.returncode and _yt_without_stale_cookies(cmd, result.stderr or result.stdout, 'yt-dlp')
+        if retry:
+            result = subprocess.run(retry, capture_output=True, text=True, timeout=600)
         if result.returncode == 0:
             if stash_scan_path:
                 def _stash_scan(path=stash_scan_path):
@@ -3242,15 +3267,16 @@ _gr_queue: queue.Queue = queue.Queue()
 
 def _gr_job_run(job_id: str, url: str):
     _sj_set(job_id, state='downloading')
-    cookies = (['--cookies', '/cookies/youtube.txt']
-               if os.path.exists('/home/brandon/projects/docker/youtube-downloader/cookies.txt') else [])
-    code, out, err = _run_tail([
-        'docker', 'exec', 'yt-dlp-web', 'yt-dlp',
-        '--extract-audio', '--audio-format', 'mp3', '--audio-quality', '0',
-        '--embed-thumbnail', '--add-metadata',
-        '--no-part', '--no-continue', '--retries', '10', '--no-playlist', *cookies,
-        '--no-simulate', '--print', 'after_move:GR\t%(filepath)s\t%(title)s',
-        '-o', f'{GR_AUDIO_MOUNT}/Youtube/%(uploader).80B/%(title).150B.%(ext)s', url], 3 * 3600)
+    cmd = ['docker', 'exec', 'yt-dlp-web', 'yt-dlp',
+           '--extract-audio', '--audio-format', 'mp3', '--audio-quality', '0',
+           '--embed-thumbnail', '--add-metadata',
+           '--no-part', '--no-continue', '--retries', '10', '--no-playlist', *_yt_cookie_args(),
+           '--no-simulate', '--print', 'after_move:GR\t%(filepath)s\t%(title)s',
+           '-o', f'{GR_AUDIO_MOUNT}/Youtube/%(uploader).80B/%(title).150B.%(ext)s', url]
+    code, out, err = _run_tail(cmd, 3 * 3600)
+    retry = code and _yt_without_stale_cookies(cmd, err, f'Audio to GreatReads {job_id}')
+    if retry:
+        code, out, err = _run_tail(retry, 3 * 3600)
     lines = [ln.split('\t', 2) for ln in out.splitlines() if ln.startswith('GR\t')]
     if code != 0 or not lines or not lines[-1][1].startswith(GR_AUDIO_MOUNT + '/'):
         raise RuntimeError(f'yt-dlp failed: {err}')
