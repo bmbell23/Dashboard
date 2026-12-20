@@ -197,6 +197,19 @@
       "controls": "container"
     },
     {
+      "key": "homeforge",
+      "name": "HomeForge",
+      "icon": "fas fa-house",
+      "description": "Android launcher: GreatReads as home, app budgets",
+      "url": "http://100.69.184.113:8022/homeforge.apk",
+      "url_label": ":8022",
+      "category": "Projects",
+      "owner": "hazel",
+      "repo": "bmbell23/HomeForge",
+      "apk": "http://100.69.184.113:8022/homeforge.apk",
+      "controls": "container"
+    },
+    {
       "key": "museforge-studio",
       "name": "MuseForge Studio",
       "icon": "fas fa-palette",
