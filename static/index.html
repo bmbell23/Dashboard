@@ -1792,6 +1792,20 @@
                 return ((data.open_prs || {}).prs || []).find(p => p.repo.toLowerCase() === repo.toLowerCase() && p.number === number);
             }
 
+            // PR links open the GitHub app on a phone (#90). Android: an intent link, with the web page as
+            // fallback when the app is missing. iOS: a same-tab https link, which iOS hands to the app.
+            // Desktop: a new tab. iPadOS calls itself a Mac, hence the touch check.
+            function prLinkAttrs(url) {
+                const ua = navigator.userAgent;
+                if (/Android/i.test(ua) && /^https:\/\/github\.com\//.test(url)) {
+                    const intent = `intent://${url.slice('https://'.length)}#Intent;scheme=https;package=com.github.android;` +
+                                   `S.browser_fallback_url=${encodeURIComponent(url)};end`;
+                    return `href="${esc(intent)}"`;
+                }
+                if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return `href="${esc(url)}"`;
+                return `href="${esc(url)}" target="_blank" rel="noopener"`;
+            }
+
             // noreferrer: qBittorrent's CSRF check answers 401 to a Referer from another origin (#74).
             function row(s) {
                 const [state, why] = health(s);
@@ -1804,7 +1818,7 @@
                     `<span class="chip-pair"><a class="chip preview" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="Open the review copy: ${esc(p.container)} on :${p.port}">` +
                     `<i class="fas fa-flask"></i> ${p.pr != null ? 'PR #' + p.pr : 'preview'}</a>` +
                     (p.pr != null && s.repo
-                        ? `<a class="chip preview pr-link" href="https://github.com/${esc(s.repo)}/pull/${p.pr}" target="_blank" rel="noopener" title="Review and merge on GitHub: ${esc(s.repo)}#${p.pr}"><i class="fab fa-github"></i></a>`
+                        ? `<a class="chip preview pr-link" ${prLinkAttrs(`https://github.com/${s.repo}/pull/${p.pr}`)} title="Review and merge on GitHub: ${esc(s.repo)}#${p.pr}"><i class="fab fa-github"></i></a>`
                         : '') + `</span>` + previewConflict(s, p)).join('');
                 const apk = s.apk
                     ? `<a class="svc-menu-link" href="${esc(s.apk)}" target="_blank" rel="noopener"><i class="fas fa-mobile-screen-button"></i> Download phone app</a>` : '';
@@ -1872,7 +1886,7 @@
                 if (!prs.length && !o.stale) return '';
                 const rows = prs.map(p => `<div class="svc-row">
                     <i class="svc-icon fab fa-github"></i>
-                    <a class="svc-main" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc(p.branch || '')}">
+                    <a class="svc-main" ${prLinkAttrs(p.url)} title="${esc(p.branch || '')}">
                         <div class="svc-name">${esc(p.repo)} #${p.number}</div>
                         <div class="svc-desc">${esc(p.title)}</div></a>
                     <div class="svc-chips">
